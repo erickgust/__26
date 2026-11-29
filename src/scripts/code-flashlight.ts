@@ -34,7 +34,10 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
   const ctx = canvas.getContext("2d");
   const artCtx = artCanvas.getContext("2d");
   const area = canvas.parentElement;
-  if (!ctx || !artCtx || !area) return;
+  if (!ctx || !artCtx || !area) {
+    art.style.color = "inherit";
+    return;
+  }
 
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const artStyle = getComputedStyle(art);
@@ -222,11 +225,10 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
         ? BUILD_DURATION
         : BUILD_DURATION * FLOWER_SLOWDOWN,
     );
-    buildEnd = Math.max(
+    buildEnd = buildStart.reduce(
+      (end, start, i) =>
+        Number.isFinite(start) ? Math.max(end, start + buildDuration[i]) : end,
       0,
-      ...buildStart.map((start, i) =>
-        Number.isFinite(start) ? start + buildDuration[i] : 0,
-      ),
     );
   };
 
@@ -424,7 +426,7 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
           cancelAnimationFrame(frameId);
           frameId = null;
         }
-      }).observe(area);
+      }).observe(art);
     });
 }
 
