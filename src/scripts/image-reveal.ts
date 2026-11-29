@@ -1,6 +1,5 @@
-const GLYPHS = "abcdefghijklmnopqrstuvwxyz.,:;=<>(){}[]_";
-const FONT_SIZE = 12;
-const LINE_HEIGHT = 14;
+import { FONT_SIZE, LINE_HEIGHT, randomGlyph } from "../lib/glyphs";
+
 const HOLD = 250;
 const SWEEP = 500;
 const SWEEP_JITTER = 200;
@@ -14,8 +13,6 @@ const seeded = (i: number) => {
   const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
   return x - Math.floor(x);
 };
-
-const randomGlyph = () => GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
 
 const luminance = (r: number, g: number, b: number) =>
   0.299 * r + 0.587 * g + 0.114 * b;

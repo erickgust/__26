@@ -23,14 +23,26 @@ import Layout from "../layouts/Layout.astro";
 <Layout title={SITE.title}>
   <section
     aria-label="Introduction"
-    class="relative min-h-svh lg:h-svh flex flex-col gap-8 justify-between"
+    class="relative isolate min-h-svh lg:h-svh flex flex-col gap-8 justify-between"
   >
+    <canvas
+      data-code-flashlight
+      aria-hidden="true"
+      class="absolute inset-0 size-full -z-10 pointer-events-none"
+    ></canvas>
     <Header />
     <pre
       data-ascii-animation
       aria-hidden="true"
-      class="hidden lg:block w-full text-center select-none overflow-hidden text-xs"
+      class="hidden lg:block w-full text-center select-none overflow-hidden text-xs text-transparent"
     >{TITLE_TEXT}</pre>
+    <noscript>
+      <style is:inline>
+      pre[data-ascii-animation] {
+        color: inherit;
+      }
+      </style>
+    </noscript>
     <button
       type="button"
       data-ascii-toggle
@@ -244,4 +256,5 @@ import Layout from "../layouts/Layout.astro";
 
 <script>
 import "../scripts/ascii-animation";
+import "../scripts/code-flashlight";
 </script>
