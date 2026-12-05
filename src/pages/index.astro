@@ -6,10 +6,13 @@ import UniLogo from "../assets/experiences/uni.svg";
 import UpLogo from "../assets/experiences/up.svg";
 import ImageHoist from "../assets/images/hoist.png";
 import ImageMyContacts from "../assets/images/mycontacts.png";
+import ImageNBTLens from "../assets/images/nbt-lens.png";
 import ImageQSMP from "../assets/images/qsmp.png";
 import ImageTMDB from "../assets/images/tmdb.png";
 import VideoHoistMp4 from "../assets/videos/hoist.mp4";
 import VideoHoistWebm from "../assets/videos/hoist.webm";
+import VideoNBTLensMp4 from "../assets/videos/nbt-lens.mp4";
+import VideoNBTLensWebm from "../assets/videos/nbt-lens.webm";
 import VideoQSMPMp4 from "../assets/videos/qsmp.mp4";
 import VideoQSMPWebm from "../assets/videos/qsmp.webm";
 import * as Experience from "../components/Experience";
@@ -60,6 +63,35 @@ import Layout from "../layouts/Layout.astro";
   >
     <section id="projects" class="max-w-266 mx-auto space-y-8 scroll-mt-8">
       <h2 class="sr-only">Projects</h2>
+
+      <Project.Root>
+        <Project.Header
+          tech="React.js + TS + Web Workers"
+          href="https://nbt-lens.erickgust.dev/"
+          project="NBT Lens"
+          label="Live Site"
+        />
+        <Project.Body>
+          <Project.Title>NBT Lens</Project.Title>
+          <Project.Description>
+            <p>
+              A browser tool for inspecting Minecraft NBT files. It opens .nbt
+              and .dat files as a tree, shows the details of each tag, and
+              searches keys, values, paths, or key=value pairs.
+            </p>
+            <p>
+              Files never leave the browser: a Web Worker parses them with
+              lectern-nbt, my own NBT library, and the tree is virtualized, so
+              files with tens of thousands of tags stay responsive.
+            </p>
+          </Project.Description>
+          <Project.Preview
+            src={ImageNBTLens}
+            alt="NBT Lens website preview"
+            video={{ webm: VideoNBTLensWebm, mp4: VideoNBTLensMp4 }}
+          />
+        </Project.Body>
+      </Project.Root>
 
       <Project.Root>
         <Project.Header
