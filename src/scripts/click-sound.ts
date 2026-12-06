@@ -1,6 +1,3 @@
-import { playSound } from "../lib/sound-engine";
-import { clickSoftSound } from "../lib/soundcn/sounds/click-soft";
-
 const CLICK_SOUND_SELECTOR = [
   "a[href]",
   "button",
@@ -44,12 +41,35 @@ function getInteractiveTarget(target: EventTarget | null): Element | null {
   return target.closest(CLICK_SOUND_SELECTOR);
 }
 
+let audioContext: AudioContext | undefined;
+
+function jitter(amount: number): number {
+  return (Math.random() * 2 - 1) * amount;
+}
+
 function playClickSound(): void {
-  void playSound(clickSoftSound.dataUri, {
-    volume: 0.23,
-  }).catch(() => {
-    // Ignore playback errors caused by browser policies or interrupted navigation.
+  if (!("AudioContext" in window)) {
+    return;
+  }
+
+  audioContext ??= new AudioContext();
+  if (audioContext.state === "suspended") {
+    void audioContext.resume();
+  }
+
+  const now = audioContext.currentTime;
+  const oscillator = new OscillatorNode(audioContext, {
+    type: "square",
+    frequency: 660,
+    detune: jitter(60),
   });
+  const gain = new GainNode(audioContext);
+  gain.gain.setValueAtTime(0.1 * (1 + jitter(0.1)), now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.033);
+
+  oscillator.connect(gain).connect(audioContext.destination);
+  oscillator.start(now);
+  oscillator.stop(now + 0.035);
 }
 
 function onPointerDown(event: PointerEvent): void {
@@ -101,3 +121,5 @@ if (document.readyState === "loading") {
 }
 
 document.addEventListener("astro:page-load", initClickSound);
+
+export {};
