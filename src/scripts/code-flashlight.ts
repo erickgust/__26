@@ -66,8 +66,10 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
   let buildStart: number[] = [];
   let buildEnd = 0;
   let buildDuration: number[] = [];
-  let shown: string[] = [];
-  let shownArt: string[] = [];
+  let shownChar: string[] = [];
+  let shownAlpha: number[] = [];
+  let shownArtChar: string[] = [];
+  let shownArtAlpha: number[] = [];
   let buildOrigin: number | null = reducedMotion
     ? Number.NEGATIVE_INFINITY
     : null;
@@ -243,8 +245,10 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
     const size = grid.cols * grid.rows;
     code = Array.from({ length: size }, randomGlyph);
     buildStart = [];
-    shown = [];
-    shownArt = [];
+    shownChar = [];
+    shownAlpha = [];
+    shownArtChar = [];
+    shownArtAlpha = [];
     artKey = "";
     ctx.clearRect(0, 0, width, height);
     artCtx.clearRect(0, 0, width, height);
@@ -295,7 +299,7 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
     for (let i = 0; i < artChars.length; i++) {
       const artChar = artChars[i];
       const near = blocked.has(i) ? 0 : Math.max(0, 1 - distance[i] / FALLOFF);
-      const codeChar = artChar ? "" : code[i];
+      let codeChar = artChar ? "" : code[i];
       let codeAlpha = near;
       let topChar = artChar;
       let topAlpha = artChar ? 1 : 0;
@@ -313,16 +317,23 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
 
       codeAlpha = quantize(codeAlpha);
       topAlpha = quantize(topAlpha);
-      const codeKey = codeAlpha > 0 ? `${codeChar}${codeAlpha}` : "";
-      const topKey = topAlpha > 0 ? `${topChar}${topAlpha}` : "";
+      if (codeAlpha <= 0) codeChar = "";
+      if (topAlpha <= 0) topChar = "";
+      const codeChanged =
+        shownChar[i] !== codeChar || shownAlpha[i] !== codeAlpha;
+      const topChanged =
+        shownArtChar[i] !== topChar || shownArtAlpha[i] !== topAlpha;
+      if (!codeChanged && !topChanged) continue;
       const x = grid.x + (i % grid.cols) * grid.cellWidth;
       const y = grid.y + Math.floor(i / grid.cols) * lineHeight;
-      if (shown[i] !== codeKey) {
-        shown[i] = codeKey;
+      if (codeChanged) {
+        shownChar[i] = codeChar;
+        shownAlpha[i] = codeAlpha;
         drawCell(ctx, x, y, codeChar, codeAlpha);
       }
-      if (shownArt[i] !== topKey) {
-        shownArt[i] = topKey;
+      if (topChanged) {
+        shownArtChar[i] = topChar;
+        shownArtAlpha[i] = topAlpha;
         drawCell(artCtx, x, y, topChar, topAlpha);
       }
     }
