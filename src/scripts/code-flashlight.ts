@@ -7,6 +7,7 @@ const WANDER_RADIUS = 260;
 const WANDER_OPACITY = 0.25;
 const FOLLOW = 0.18;
 const FADE = 0.08;
+const SETTLED = 0.5;
 const FLICKER_PER_STEP = 36;
 const STEP_INTERVAL = 50;
 const TEXT_MARGIN = 3;
@@ -232,6 +233,11 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
     );
   };
 
+  let artSource: Node | null = null;
+  let artKey = "";
+  let artChars: string[] = [];
+  let distance: number[] = [];
+
   const resetGrid = (next: typeof grid) => {
     grid = next;
     const size = grid.cols * grid.rows;
@@ -239,6 +245,7 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
     buildStart = [];
     shown = [];
     shownArt = [];
+    artKey = "";
     ctx.clearRect(0, 0, width, height);
     artCtx.clearRect(0, 0, width, height);
   };
@@ -258,20 +265,26 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
     grid.artCol = next.artCol;
     grid.artRow = next.artRow;
 
-    const lines =
+    const source =
       art.firstChild instanceof Text && art.offsetParent
-        ? art.firstChild.data.split("\n")
-        : [];
-    if (lines.length && buildOrigin === null) buildOrigin = now;
+        ? art.firstChild
+        : null;
+    if (source && buildOrigin === null) buildOrigin = now;
 
-    const artChars = Array.from({ length: grid.cols * grid.rows }, (_, i) => {
-      const line = lines[Math.floor(i / grid.cols) - grid.artRow];
-      return line?.[(i % grid.cols) - grid.artCol]?.trim() ?? "";
-    });
-    const distance = flood(
-      artChars.map((char) => (char ? 0 : Number.POSITIVE_INFINITY)),
-      () => 1,
-    );
+    const key = `${grid.artCol},${grid.artRow}`;
+    if (source !== artSource || key !== artKey) {
+      artSource = source;
+      artKey = key;
+      const lines = source?.data.split("\n") ?? [];
+      artChars = Array.from({ length: grid.cols * grid.rows }, (_, i) => {
+        const line = lines[Math.floor(i / grid.cols) - grid.artRow];
+        return line?.[(i % grid.cols) - grid.artCol]?.trim() ?? "";
+      });
+      distance = flood(
+        artChars.map((char) => (char ? 0 : Number.POSITIVE_INFINITY)),
+        () => 1,
+      );
+    }
     if (buildOrigin !== null && !buildStart.length) {
       planBuild(artChars, distance);
     }
@@ -316,8 +329,6 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
     return building;
   };
 
-  let building = !reducedMotion;
-
   const layout = () => {
     ({ width, height } = area.getBoundingClientRect());
     const dpr = devicePixelRatio;
@@ -337,16 +348,45 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
         2 +
       metrics.fontBoundingBoxAscent;
     grid.cellWidth = 0;
-    building = compose(performance.now());
+    compose(performance.now());
   };
 
   canvas.style.maskImage = [
-    `radial-gradient(circle ${CURSOR_RADIUS}px at var(--cursor-x) var(--cursor-y), rgb(0 0 0 / var(--cursor-opacity)), transparent)`,
-    `radial-gradient(circle ${WANDER_RADIUS}px at var(--wander-x) var(--wander-y), rgb(0 0 0 / var(--wander-opacity)), transparent)`,
+    `radial-gradient(circle ${CURSOR_RADIUS}px at var(--cursor-x, 0px) var(--cursor-y, 0px), rgb(0 0 0 / var(--cursor-opacity, 0)), transparent)`,
+    `radial-gradient(circle ${WANDER_RADIUS}px at var(--wander-x, 50%) var(--wander-y, 50%), rgb(0 0 0 / var(--wander-opacity, 0)), transparent)`,
     `linear-gradient(rgb(0 0 0 / ${BASE_OPACITY}), rgb(0 0 0 / ${BASE_OPACITY}))`,
   ].join(", ");
 
   const cursor = { x: 0, y: 0, targetX: 0, targetY: 0, power: 0, target: 0 };
+  let cursorFrame = 0;
+
+  const follow = () => {
+    cursor.x += (cursor.targetX - cursor.x) * FOLLOW;
+    cursor.y += (cursor.targetY - cursor.y) * FOLLOW;
+    cursor.power += (cursor.target - cursor.power) * FADE;
+    const settled =
+      Math.abs(cursor.targetX - cursor.x) < SETTLED &&
+      Math.abs(cursor.targetY - cursor.y) < SETTLED &&
+      Math.abs(cursor.target - cursor.power) < 0.01;
+    if (settled) {
+      cursor.x = cursor.targetX;
+      cursor.y = cursor.targetY;
+      cursor.power = cursor.target;
+    }
+
+    const style = canvas.style;
+    style.setProperty("--cursor-x", `${cursor.x}px`);
+    style.setProperty("--cursor-y", `${cursor.y}px`);
+    style.setProperty(
+      "--cursor-opacity",
+      String(cursor.power * CURSOR_OPACITY),
+    );
+    cursorFrame = settled ? 0 : requestAnimationFrame(follow);
+  };
+
+  const wake = () => {
+    if (!cursorFrame) cursorFrame = requestAnimationFrame(follow);
+  };
 
   area.addEventListener("pointermove", (event) => {
     if (event.pointerType !== "mouse") return;
@@ -358,61 +398,58 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
       cursor.y = cursor.targetY;
     }
     cursor.target = 1;
+    wake();
   });
   area.addEventListener("pointerleave", () => {
     cursor.target = 0;
+    wake();
   });
 
-  const setLights = (now: number) => {
-    cursor.x += (cursor.targetX - cursor.x) * FOLLOW;
-    cursor.y += (cursor.targetY - cursor.y) * FOLLOW;
-    cursor.power += (cursor.target - cursor.power) * FADE;
+  if (!reducedMotion) {
+    canvas.style.setProperty("--wander-opacity", String(WANDER_OPACITY));
+  }
 
-    const style = canvas.style;
-    style.setProperty("--cursor-x", `${cursor.x}px`);
-    style.setProperty("--cursor-y", `${cursor.y}px`);
-    style.setProperty(
-      "--cursor-opacity",
-      String(cursor.power * CURSOR_OPACITY),
-    );
-    style.setProperty(
+  const wander = (now: number) => {
+    canvas.style.setProperty(
       "--wander-x",
-      `${width * (0.5 + 0.4 * Math.sin(now / 7000))}px`,
+      `${50 + 40 * Math.sin(now / 7000)}%`,
     );
-    style.setProperty(
+    canvas.style.setProperty(
       "--wander-y",
-      `${height * (0.5 + 0.35 * Math.sin(now / 5300 + 1))}px`,
-    );
-    style.setProperty(
-      "--wander-opacity",
-      String(reducedMotion ? 0 : WANDER_OPACITY),
+      `${50 + 35 * Math.sin(now / 5300 + 1)}%`,
     );
   };
 
-  let frameId: number | null = null;
+  let cancel: (() => void) | null = null;
   let lastStep = 0;
-  let lastArt: Node | null = null;
+  let visible = false;
 
-  const tick = (now: number) => {
-    setLights(now);
-    if (
-      building ||
-      art.firstChild !== lastArt ||
-      now - lastStep >= STEP_INTERVAL
-    ) {
-      if (!reducedMotion && now - lastStep >= STEP_INTERVAL) {
+  const tick = () => {
+    const now = performance.now();
+    if (!reducedMotion) {
+      wander(now);
+      if (now - lastStep >= STEP_INTERVAL * 0.9) {
         for (let i = 0; i < FLICKER_PER_STEP; i++) {
           code[Math.floor(Math.random() * code.length)] = randomGlyph();
         }
         lastStep = now;
       }
-      building = compose(now);
-      lastArt = art.firstChild;
     }
-    frameId = requestAnimationFrame(tick);
+    const building = compose(now);
+    if (building) {
+      const id = requestAnimationFrame(tick);
+      cancel = () => cancelAnimationFrame(id);
+    } else {
+      const id = setTimeout(tick, STEP_INTERVAL);
+      cancel = () => clearTimeout(id);
+    }
   };
 
-  setLights(performance.now());
+  const restart = () => {
+    cancel?.();
+    cancel = null;
+    if (visible && !document.hidden) tick();
+  };
 
   document.fonts
     .load(font)
@@ -420,13 +457,13 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
     .then(() => {
       new ResizeObserver(layout).observe(area);
       new IntersectionObserver(([entry]) => {
-        if (entry.isIntersecting && frameId === null) {
-          frameId = requestAnimationFrame(tick);
-        } else if (!entry.isIntersecting && frameId !== null) {
-          cancelAnimationFrame(frameId);
-          frameId = null;
-        }
+        visible = entry.isIntersecting;
+        restart();
       }).observe(art);
+      new MutationObserver(() => {
+        if (cancel) restart();
+      }).observe(art, { childList: true });
+      document.addEventListener("visibilitychange", restart);
     });
 }
 

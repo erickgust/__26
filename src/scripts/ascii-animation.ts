@@ -8,83 +8,57 @@ const modules = import.meta.glob<string>("../ascii/chunks/*.txt", {
   import: "default",
 });
 
-let animationId: number | null = null;
+const pre = document.querySelector<HTMLPreElement>("pre[data-ascii-animation]");
+
+let timer: ReturnType<typeof setInterval> | undefined;
+let framesPromise: Promise<string[]> | undefined;
 let frameIndex = 0;
 let direction = 1;
-
-function stopAnimation() {
-  if (animationId !== null) {
-    cancelAnimationFrame(animationId);
-    animationId = null;
-  }
-}
-
-async function initAsciiAnimation() {
-  stopAnimation();
-
-  const pre = document.querySelector<HTMLPreElement>(
-    "pre[data-ascii-animation]",
-  );
-  if (!pre) return;
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-  const keys = Object.keys(modules).sort();
-  if (keys.length === 0) return;
-
-  const chunks = await Promise.all(keys.map((key) => modules[key]()));
-  const frames = chunks.flatMap((chunk) => chunk.split(FRAME_DELIMITER));
-
-  if (animationId !== null) return;
-
-  let lastTimestamp = 0;
-
-  function tick(timestamp: number) {
-    if (timestamp - lastTimestamp >= FRAME_DURATION) {
-      frameIndex += direction;
-      if (frameIndex >= frames.length - 1) direction = -1;
-      if (frameIndex <= 0) direction = 1;
-      if (pre) pre.textContent = frames[frameIndex];
-      lastTimestamp = timestamp;
-    }
-    animationId = requestAnimationFrame(tick);
-  }
-
-  animationId = requestAnimationFrame(tick);
-}
-
 let paused = false;
+let onScreen = false;
 
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    stopAnimation();
-  } else if (!paused) {
-    initAsciiAnimation();
-  }
-});
+const shouldRun = () => onScreen && !paused && !document.hidden;
 
-document.addEventListener("click", (event) => {
-  const toggle =
-    event.target instanceof Element &&
-    event.target.closest("button[data-ascii-toggle]");
-  if (!toggle) return;
+async function loadFrames() {
+  const keys = Object.keys(modules).sort();
+  const chunks = await Promise.all(keys.map((key) => modules[key]()));
+  return chunks.flatMap((chunk) => chunk.split(FRAME_DELIMITER));
+}
 
-  paused = !paused;
-  toggle.textContent = paused ? "[▶]" : "[⬛]";
-  toggle.setAttribute("aria-pressed", String(paused));
-  if (paused) {
-    stopAnimation();
-  } else {
-    initAsciiAnimation();
-  }
-});
+async function update() {
+  clearInterval(timer);
+  timer = undefined;
+  if (!pre || !shouldRun()) return;
 
-document.addEventListener("astro:before-swap", stopAnimation);
-document.addEventListener("astro:page-load", initAsciiAnimation);
+  framesPromise ??= loadFrames();
+  const frames = await framesPromise;
+  if (frames.length === 0 || timer !== undefined || !shouldRun()) return;
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initAsciiAnimation, {
-    once: true,
+  timer = setInterval(() => {
+    frameIndex += direction;
+    if (frameIndex >= frames.length - 1) direction = -1;
+    if (frameIndex <= 0) direction = 1;
+    pre.textContent = frames[frameIndex];
+  }, FRAME_DURATION);
+}
+
+if (pre && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  new IntersectionObserver(([entry]) => {
+    onScreen = entry.isIntersecting;
+    update();
+  }).observe(pre);
+
+  document.addEventListener("visibilitychange", update);
+
+  document.addEventListener("click", (event) => {
+    const toggle =
+      event.target instanceof Element &&
+      event.target.closest("button[data-ascii-toggle]");
+    if (!toggle) return;
+
+    paused = !paused;
+    toggle.textContent = paused ? "[▶]" : "[⬛]";
+    toggle.setAttribute("aria-pressed", String(paused));
+    update();
   });
-} else {
-  initAsciiAnimation();
 }
