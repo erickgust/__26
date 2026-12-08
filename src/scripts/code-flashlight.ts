@@ -290,11 +290,14 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
         { passes: 1 },
       );
     }
-    if (buildOrigin !== null && !buildStart.length) {
+    if (Number.isFinite(buildOrigin) && !buildStart.length) {
       planBuild(artChars, distance);
     }
     const elapsed = now - (buildOrigin ?? now);
     const building = buildOrigin !== null && elapsed < buildEnd;
+    if (buildOrigin !== null && !building) {
+      buildOrigin = Number.NEGATIVE_INFINITY;
+    }
     const blocked = blockedCells(origin);
 
     for (let i = 0; i < artChars.length; i++) {
