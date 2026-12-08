@@ -20,6 +20,7 @@ export default defineConfig({
       provider: fontProviders.local(),
       name: "PP Fraktion Mono Variable",
       cssVariable: "--font-pp-fraktion-mono",
+      fallbacks: ["monospace"],
       options: {
         variants: split("PPFraktionMono-Variable", {
           weight: "100 900",
