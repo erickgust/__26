@@ -1,8 +1,7 @@
-import { animate, onScroll, scrambleText } from "animejs";
+import { animate, scrambleText } from "animejs";
 
 type ScrambleElement = HTMLElement;
 type ScrambleAnimation = ReturnType<typeof animate>;
-type ScrambleAutoplay = true | ReturnType<typeof onScroll>;
 type ScrambleTextParams = Parameters<typeof scrambleText>[0];
 
 type HoverListenerState = {
@@ -12,7 +11,7 @@ type HoverListenerState = {
 };
 
 type PlayScrambleOptions = {
-  autoplay?: ScrambleAutoplay;
+  autoplay?: boolean;
   params?: Partial<ScrambleTextParams>;
   onComplete?: () => void;
 };
@@ -47,16 +46,13 @@ function cancelAnimation(element: ScrambleElement, revert = true): void {
   activeAnimations.delete(element);
 }
 
-function getAutoplay(element: ScrambleElement): ScrambleAutoplay {
-  if (element.dataset.scrambleTrigger === "immediate") {
-    return true;
+const entering = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    entering.unobserve(entry.target);
+    activeAnimations.get(entry.target as ScrambleElement)?.play();
   }
-
-  return onScroll({
-    target: element,
-    repeat: false,
-  });
-}
+});
 
 function getInteractionTarget(element: ScrambleElement): HTMLElement {
   return (
@@ -119,8 +115,10 @@ function startIntroAnimation(element: ScrambleElement): void {
     return;
   }
 
+  const immediate = element.dataset.scrambleTrigger === "immediate";
+
   playScramble(element, {
-    autoplay: getAutoplay(element),
+    autoplay: immediate,
     params: {
       override: "",
     },
@@ -130,6 +128,8 @@ function startIntroAnimation(element: ScrambleElement): void {
       }
     },
   });
+
+  if (!immediate) entering.observe(element);
 }
 
 function initScrambleElement(element: ScrambleElement): void {
