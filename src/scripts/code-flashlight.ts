@@ -145,7 +145,7 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
   const flood = (
     seeds: number[],
     cost: (i: number) => number,
-    vertical = 1,
+    { vertical = 1, passes = 64 } = {},
   ) => {
     const { cols, rows, cellWidth } = grid;
     const step = lineHeight * vertical;
@@ -159,7 +159,7 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
       }
       return false;
     };
-    for (let pass = 0, changed = true; changed && pass < 64; pass++) {
+    for (let pass = 0, changed = true; changed && pass < passes; pass++) {
       changed = false;
       for (let row = 0; row < rows; row++) {
         for (let col = 0; col < cols; col++) {
@@ -202,12 +202,12 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
     const grown = flood(
       artChars.map((_, i) => (i === seed ? 0 : Number.POSITIVE_INFINITY)),
       (i) => (artChars[i] ? 1 : distance[i] <= lineHeight * 1.1 ? GAP_COST : 0),
-      VERTICAL_COST,
+      { vertical: VERTICAL_COST },
     );
     const bridged = flood(
       grown.map((px, i) => (artChars[i] ? px : Number.POSITIVE_INFINITY)),
       (i) => (artChars[i] ? 1 : GAP_COST),
-      VERTICAL_COST,
+      { vertical: VERTICAL_COST },
     );
     const reached = artChars.map((char, i) =>
       char ? bridged[i] : Number.POSITIVE_INFINITY,
@@ -287,6 +287,7 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
       distance = flood(
         artChars.map((char) => (char ? 0 : Number.POSITIVE_INFINITY)),
         () => 1,
+        { passes: 1 },
       );
     }
     if (buildOrigin !== null && !buildStart.length) {
