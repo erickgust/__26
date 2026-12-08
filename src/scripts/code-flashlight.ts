@@ -143,16 +143,17 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
   };
 
   const flood = (
-    seeds: number[],
+    seeds: ArrayLike<number>,
     cost: (i: number) => number,
     { vertical = 1, passes = 64 } = {},
   ) => {
     const { cols, rows, cellWidth } = grid;
     const step = lineHeight * vertical;
     const diagonal = Math.hypot(cellWidth, step);
-    const d = [...seeds];
+    const d = Float64Array.from(seeds);
+    const factors = Float64Array.from(d, (_, i) => cost(i));
     const relax = (i: number, j: number, step: number) => {
-      const factor = cost(i);
+      const factor = factors[i];
       if (factor && d[j] + step * factor < d[i]) {
         d[i] = d[j] + step * factor;
         return true;
@@ -189,7 +190,7 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
     return d;
   };
 
-  const planBuild = (artChars: string[], distance: number[]) => {
+  const planBuild = (artChars: string[], distance: Float64Array) => {
     const { cols, rows } = grid;
     let leftmost = Number.POSITIVE_INFINITY;
     artChars.forEach((char, i) => {
@@ -213,7 +214,8 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
       char ? bridged[i] : Number.POSITIVE_INFINITY,
     );
     const trail = flood(reached, () => TRAIL_COST);
-    buildStart = trail.map(
+    buildStart = Array.from(
+      trail,
       (px) => BUILD_HOLD + px * GROW_MS_PER_PX + Math.random() * BUILD_JITTER,
     );
 
@@ -238,7 +240,7 @@ function start(canvas: HTMLCanvasElement, art: HTMLPreElement) {
   let artSource: Node | null = null;
   let artKey = "";
   let artChars: string[] = [];
-  let distance: number[] = [];
+  let distance = new Float64Array(0);
 
   const resetGrid = (next: typeof grid) => {
     grid = next;
